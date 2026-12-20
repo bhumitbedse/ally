@@ -7,3 +7,5 @@ coverage/
 .env.*
 *.log
 /report-out/
+
+apps/api/data/
