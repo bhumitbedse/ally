@@ -7,6 +7,7 @@ import {
   normalizeAxeResults,
   summarize,
   type Issue,
+  type ManualCheck,
   type ScanResult,
 } from '@ally/core';
 import { buildApp } from '../src/app.js';
@@ -71,6 +72,14 @@ function makeScan(scanId: string, issues: Issue[], offsetSeconds = 0): ScanResul
     manualChecks,
     summary: summarize(normalized, manualChecks),
   };
+}
+
+function setFirstManual(
+  scan: ScanResult,
+  overrides: Partial<ManualCheck>,
+): ScanResult {
+  const [first, ...rest] = scan.manualChecks;
+  return { ...scan, manualChecks: [{ ...first, ...overrides }, ...rest] };
 }
 
 describe('Ally API', () => {
@@ -287,5 +296,217 @@ describe('Ally API', () => {
       headers: { 'x-api-key': b.apiKey },
     });
     expect(wrongList.statusCode).toBe(403);
+  });
+
+  it('updates manual checklist annotations with validation, auth, and persistence', async () => {
+    const { project, apiKey, ingestKey } = await createProject('Checklist Co');
+    const other = await createProject('Other Co');
+    const headers = { 'x-api-key': apiKey };
+    const scan = makeScan('scan-ann-1', [makeIssue()], 10);
+    const criterion = scan.manualChecks[0].criterion;
+    const encoded = encodeURIComponent(criterion);
+    const url = `/scans/${scan.scanId}/manual-checks/${encoded}`;
+
+    expect(
+      (await app.inject({ method: 'POST', url: '/scans', headers, payload: scan })).statusCode,
+    ).toBe(201);
+
+    const noKey = await app.inject({
+      method: 'PATCH',
+      url,
+      payload: { status: 'pass' },
+    });
+    expect(noKey.statusCode).toBe(401);
+
+    const ingestAttempt = await app.inject({
+      method: 'PATCH',
+      url,
+      headers: { 'x-api-key': ingestKey },
+      payload: { status: 'pass' },
+    });
+    expect(ingestAttempt.statusCode).toBe(401);
+
+    const invalidStatus = await app.inject({
+      method: 'PATCH',
+      url,
+      headers,
+      payload: { status: 'done' },
+    });
+    expect(invalidStatus.statusCode).toBe(400);
+
+    const tooLong = await app.inject({
+      method: 'PATCH',
+      url,
+      headers,
+      payload: { status: 'pass', notes: 'x'.repeat(5001) },
+    });
+    expect(tooLong.statusCode).toBe(400);
+
+    const tooLongReviewer = await app.inject({
+      method: 'PATCH',
+      url,
+      headers,
+      payload: { status: 'pass', reviewer: 'x'.repeat(201) },
+    });
+    expect(tooLongReviewer.statusCode).toBe(400);
+
+    const wrongProject = await app.inject({
+      method: 'PATCH',
+      url,
+      headers: { 'x-api-key': other.apiKey },
+      payload: { status: 'pass' },
+    });
+    expect(wrongProject.statusCode).toBe(403);
+
+    const missingCheck = await app.inject({
+      method: 'PATCH',
+      url: `/scans/${scan.scanId}/manual-checks/99.99`,
+      headers,
+      payload: { status: 'pass' },
+    });
+    expect(missingCheck.statusCode).toBe(404);
+
+    const missingScan = await app.inject({
+      method: 'PATCH',
+      url: `/scans/nope/manual-checks/${encoded}`,
+      headers,
+      payload: { status: 'pass' },
+    });
+    expect(missingScan.statusCode).toBe(404);
+
+    const saved = await app.inject({
+      method: 'PATCH',
+      url,
+      headers,
+      payload: { status: 'pass', notes: '  Looks good  ', reviewer: ' Ada ' },
+    });
+    expect(saved.statusCode).toBe(200);
+    const firstUpdate = saved.json();
+    expect(firstUpdate).toMatchObject({
+      criterion,
+      status: 'pass',
+      notes: 'Looks good',
+      reviewer: 'Ada',
+    });
+    expect(Date.parse(firstUpdate.updatedAt)).not.toBeNaN();
+
+    const fetched = await app.inject({ method: 'GET', url: `/scans/${scan.scanId}`, headers });
+    expect(fetched.statusCode).toBe(200);
+    expect(
+      fetched.json().manualChecks.find((c: ManualCheck) => c.criterion === criterion),
+    ).toMatchObject({ status: 'pass', notes: 'Looks good', reviewer: 'Ada' });
+    expect(fetched.json().summary.manualChecks).toBe(scan.manualChecks.length);
+
+    const report = await app.inject({
+      method: 'GET',
+      url: `/scans/${scan.scanId}/report`,
+      headers,
+    });
+    expect(report.body).toContain('manual-status-pass');
+    expect(report.body).toContain('Looks good');
+    expect(report.body).toContain('Ada');
+    expect(report.body).not.toContain('not saved');
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const statusOnly = await app.inject({
+      method: 'PATCH',
+      url,
+      headers,
+      payload: { status: 'fail' },
+    });
+    expect(statusOnly.statusCode).toBe(200);
+    expect(statusOnly.json()).toMatchObject({
+      status: 'fail',
+      notes: 'Looks good',
+      reviewer: 'Ada',
+    });
+    expect(Date.parse(statusOnly.json().updatedAt)).toBeGreaterThan(
+      Date.parse(firstUpdate.updatedAt),
+    );
+
+    const cleared = await app.inject({
+      method: 'PATCH',
+      url,
+      headers,
+      payload: { status: 'manual-required', notes: '', reviewer: '' },
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json().notes).toBeUndefined();
+    expect(cleared.json().reviewer).toBeUndefined();
+    expect(cleared.json().status).toBe('manual-required');
+    expect(project.id).toBeTruthy();
+  });
+
+  it('carries manual annotations forward only within the same project', async () => {
+    const { project, apiKey } = await createProject('Carry Co');
+    const other = await createProject('Unrelated Co');
+    const headers = { 'x-api-key': apiKey };
+    const first = makeScan('carry-1', [makeIssue()], 20);
+    const criterion = first.manualChecks[0].criterion;
+    const url = `/scans/${first.scanId}/manual-checks/${encodeURIComponent(criterion)}`;
+
+    await app.inject({ method: 'POST', url: '/scans', headers, payload: first });
+    const saved = await app.inject({
+      method: 'PATCH',
+      url,
+      headers,
+      payload: { status: 'pass', notes: 'Keep me', reviewer: 'Grace' },
+    });
+    const savedCheck = saved.json();
+
+    const second = setFirstManual(makeScan('carry-2', [makeIssue()], 21), {
+      status: 'fail',
+      notes: 'scanner value ignored',
+    });
+    const ingestSecond = await app.inject({
+      method: 'POST',
+      url: '/scans',
+      headers,
+      payload: second,
+    });
+    expect(ingestSecond.statusCode).toBe(201);
+
+    const fetchedSecond = await app.inject({
+      method: 'GET',
+      url: '/scans/carry-2',
+      headers,
+    });
+    const carried = fetchedSecond
+      .json()
+      .manualChecks.find((c: ManualCheck) => c.criterion === criterion);
+    expect(carried).toMatchObject({
+      status: 'pass',
+      notes: 'Keep me',
+      reviewer: 'Grace',
+      updatedAt: savedCheck.updatedAt,
+    });
+    const unannotated = fetchedSecond
+      .json()
+      .manualChecks.filter((c: ManualCheck) => c.criterion !== criterion);
+    expect(unannotated.every((c: ManualCheck) => c.status === 'manual-required')).toBe(true);
+    expect(unannotated.every((c: ManualCheck) => !c.notes && !c.reviewer)).toBe(true);
+
+    const otherScan = setFirstManual(makeScan('carry-other', [makeIssue()], 22), {
+      status: 'pass',
+      notes: 'should not copy across projects',
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/scans',
+      headers: { 'x-api-key': other.apiKey },
+      payload: otherScan,
+    });
+    const fetchedOther = await app.inject({
+      method: 'GET',
+      url: '/scans/carry-other',
+      headers: { 'x-api-key': other.apiKey },
+    });
+    const otherFirst = fetchedOther
+      .json()
+      .manualChecks.find((c: ManualCheck) => c.criterion === criterion);
+    expect(otherFirst.status).toBe('manual-required');
+    expect(otherFirst.notes).toBeUndefined();
+    expect(otherFirst.reviewer).toBeUndefined();
+    expect(project.id).not.toBe(other.project.id);
   });
 });

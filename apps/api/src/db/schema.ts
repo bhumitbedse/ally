@@ -70,6 +70,9 @@ export const manualChecks = pgTable(
     level: text('level').notNull(),
     prompt: text('prompt').notNull(),
     status: text('status').notNull(),
+    notes: text('notes'),
+    reviewer: text('reviewer'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.scanId, t.criterion] })],
 );

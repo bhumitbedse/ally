@@ -70,8 +70,14 @@ const DDL = [
     level text NOT NULL,
     prompt text NOT NULL,
     status text NOT NULL,
+    notes text,
+    reviewer text,
+    updated_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (scan_id, criterion)
   )`,
+  `ALTER TABLE manual_checks ADD COLUMN IF NOT EXISTS notes text`,
+  `ALTER TABLE manual_checks ADD COLUMN IF NOT EXISTS reviewer text`,
+  `ALTER TABLE manual_checks ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now()`,
 ];
 
 export async function migrateDb(db: Db): Promise<void> {

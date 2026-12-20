@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
-import { desc, eq, or } from 'drizzle-orm';
+import { and, desc, eq, or } from 'drizzle-orm';
 import {
   summarize,
   type Issue,
@@ -20,7 +20,7 @@ import {
   projects,
   scans,
 } from './db/schema.js';
-import { projectInputSchema, scanInputSchema } from './validation.js';
+import { manualCheckUpdateSchema, projectInputSchema, scanInputSchema } from './validation.js';
 
 export interface AppDeps {
   db: Db;
@@ -120,6 +120,9 @@ export function buildApp({ db, rateLimitPerMinute = 60 }: AppDeps): FastifyInsta
       level: row.level as ManualCheck['level'],
       prompt: row.prompt,
       status: row.status as ManualCheck['status'],
+      ...(row.notes ? { notes: row.notes } : {}),
+      ...(row.reviewer ? { reviewer: row.reviewer } : {}),
+      updatedAt: toIso(row.updatedAt),
     };
   }
 
@@ -240,6 +243,13 @@ export function buildApp({ db, rateLimitPerMinute = 60 }: AppDeps): FastifyInsta
           .where(eq(issuesTable.scanId, prevScan.id))
       : [];
     const prevByFp = new Map(prevRows.map((r) => [r.fingerprint, r]));
+    const prevCheckRows = prevScan
+      ? await db
+          .select()
+          .from(manualChecksTable)
+          .where(eq(manualChecksTable.scanId, prevScan.id))
+      : [];
+    const prevCheckByCriterion = new Map(prevCheckRows.map((row) => [row.criterion, row]));
 
     const normalizedIssues: Issue[] = input.issues.map((issue) => ({
       ...issue,
@@ -247,14 +257,28 @@ export function buildApp({ db, rateLimitPerMinute = 60 }: AppDeps): FastifyInsta
       projectId: project.id,
       surface: input.surface,
     }));
-    const manual: ManualCheck[] = input.manualChecks.map((check) => ({
-      criterion: check.criterion,
-      name: check.name,
-      level: check.level,
-      prompt: check.prompt,
-      status: check.status,
-      notes: check.notes,
-    }));
+    const manual: ManualCheck[] = input.manualChecks.map((check) => {
+      const prior = prevCheckByCriterion.get(check.criterion);
+      if (!prior) {
+        return {
+          criterion: check.criterion,
+          name: check.name,
+          level: check.level,
+          prompt: check.prompt,
+          status: 'manual-required',
+        };
+      }
+      return {
+        criterion: check.criterion,
+        name: check.name,
+        level: check.level,
+        prompt: check.prompt,
+        status: prior.status as ManualCheck['status'],
+        ...(prior.notes ? { notes: prior.notes } : {}),
+        ...(prior.reviewer ? { reviewer: prior.reviewer } : {}),
+        updatedAt: toIso(prior.updatedAt),
+      };
+    });
     const pages: PageResult[] = input.pages;
     const summary = summarize(normalizedIssues, manual);
 
@@ -340,6 +364,9 @@ export function buildApp({ db, rateLimitPerMinute = 60 }: AppDeps): FastifyInsta
             level: check.level,
             prompt: check.prompt,
             status: check.status,
+            notes: check.notes ?? null,
+            reviewer: check.reviewer ?? null,
+            updatedAt: check.updatedAt ? new Date(check.updatedAt) : new Date(),
           })),
         );
       }
@@ -380,6 +407,56 @@ export function buildApp({ db, rateLimitPerMinute = 60 }: AppDeps): FastifyInsta
     }));
   });
 
+  app.patch('/scans/:scanId/manual-checks/:criterion', async (req, reply) => {
+    const project = await requireProject(req, reply);
+    if (!project) return;
+
+    const parsed = manualCheckUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Invalid manual check update', issues: parsed.error.issues });
+    }
+
+    const { scanId, criterion } = req.params as { scanId: string; criterion: string };
+    const scan = (
+      await db.select().from(scans).where(eq(scans.id, scanId)).limit(1)
+    )[0];
+    if (!scan) return reply.code(404).send({ error: 'Scan not found' });
+    if (scan.projectId !== project.id) return reply.code(403).send({ error: 'Forbidden' });
+
+    const check = (
+      await db
+        .select()
+        .from(manualChecksTable)
+        .where(
+          and(
+            eq(manualChecksTable.scanId, scanId),
+            eq(manualChecksTable.criterion, criterion),
+          ),
+        )
+        .limit(1)
+    )[0];
+    if (!check) return reply.code(404).send({ error: 'Manual check not found' });
+
+    const update = parsed.data;
+    const [updated] = await db
+      .update(manualChecksTable)
+      .set({
+        status: update.status,
+        updatedAt: new Date(),
+        ...(update.notes !== undefined ? { notes: update.notes || null } : {}),
+        ...(update.reviewer !== undefined ? { reviewer: update.reviewer || null } : {}),
+      })
+      .where(
+        and(
+          eq(manualChecksTable.scanId, scanId),
+          eq(manualChecksTable.criterion, criterion),
+        ),
+      )
+      .returning();
+
+    return toManualCheck(updated);
+  });
+
   app.get('/scans/:id', async (req, reply) => {
     const project = await requireProject(req, reply);
     if (!project) return;
@@ -398,6 +475,7 @@ export function buildApp({ db, rateLimitPerMinute = 60 }: AppDeps): FastifyInsta
         pages: data.scan.pages,
         summary: data.scan.summary,
       },
+      summary: data.scan.summary,
       issues: data.issueRows.map(toIssue),
       manualChecks: data.checkRows.map(toManualCheck),
       history: data.histRows.map((row) => ({

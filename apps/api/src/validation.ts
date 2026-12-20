@@ -6,6 +6,12 @@ const safeText = (max: number) =>
     .max(max)
     .transform((value) => value.replaceAll('\u0000', ''));
 
+const annotationText = (max: number) =>
+  z
+    .string()
+    .transform((value) => value.replaceAll('\u0000', '').trim())
+    .pipe(z.string().max(max));
+
 const isoDate = safeText(40).refine((value) => !Number.isNaN(Date.parse(value)), {
   message: 'Invalid ISO date',
 });
@@ -48,6 +54,12 @@ export const manualCheckSchema = z.object({
   prompt: safeText(2000),
   status: z.enum(['manual-required', 'pass', 'fail']),
   notes: safeText(5000).optional(),
+});
+
+export const manualCheckUpdateSchema = z.object({
+  status: z.enum(['manual-required', 'pass', 'fail']),
+  notes: annotationText(5000).optional(),
+  reviewer: annotationText(200).optional(),
 });
 
 export const pageSchema = z.object({
