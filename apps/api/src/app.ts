@@ -128,6 +128,12 @@ export function buildApp({ db }: AppDeps): FastifyInstance {
     });
   });
 
+  app.get('/me', async (req, reply) => {
+    const project = await requireProject(req, reply);
+    if (!project) return;
+    return { id: project.id, name: project.name };
+  });
+
   app.post('/scans', async (req, reply) => {
     const project = await requireProject(req, reply);
     if (!project) return;

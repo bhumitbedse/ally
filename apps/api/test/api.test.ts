@@ -74,6 +74,14 @@ describe('Ally API', () => {
     const { project, apiKey } = await createProject('Acme');
     expect(project.id).toMatch(/^proj_/);
     expect(apiKey).toMatch(/^ally_/);
+
+    const me = await app.inject({
+      method: 'GET',
+      url: '/me',
+      headers: { 'x-api-key': apiKey },
+    });
+    expect(me.statusCode).toBe(200);
+    expect(me.json()).toEqual({ id: project.id, name: 'Acme' });
   });
 
   it('rejects scans without a valid API key or body', async () => {
