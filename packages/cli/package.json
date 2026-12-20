@@ -1,0 +1,25 @@
+{
+  "name": "@ally/cli",
+  "version": "0.0.1",
+  "type": "module",
+  "bin": {
+    "ally": "./bin/ally.mjs"
+  },
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ally/core": "workspace:*",
+    "axe-core": "^4.14.1",
+    "jsdom": "^27.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/jsdom": "^27.0.0",
+    "typescript": "^7.1.2",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
+  }
+}
