@@ -4,8 +4,8 @@ import type {
   Issue,
   NormalizeContext,
   WcagLevel,
-} from './types.js';
-import { criteriaFromTags, levelForCriteria } from './wcag.js';
+} from './types.ts';
+import { criteriaFromTags, levelForCriteria } from './wcag.ts';
 
 const VALID_IMPACTS: Impact[] = ['critical', 'serious', 'moderate', 'minor'];
 

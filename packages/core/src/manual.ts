@@ -1,5 +1,5 @@
-import type { Issue, ManualCheck } from './types.js';
-import { CRITERIA } from './wcag.js';
+import type { Issue, ManualCheck } from './types.ts';
+import { CRITERIA } from './wcag.ts';
 
 export interface ManualPrompt {
   criterion: string;

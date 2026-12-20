@@ -1,4 +1,4 @@
-import type { WcagLevel } from './types.js';
+import type { WcagLevel } from './types.ts';
 
 export interface CriterionInfo {
   name: string;
@@ -62,7 +62,7 @@ export const CRITERIA: Record<string, CriterionInfo> = {
   '4.1.3': { name: 'Status Messages', level: 'AA', version: '2.0' },
 };
 
-const CRITERION_TAG = /^wcag(\d)(\d)(\d+)$/;
+export const CRITERION_TAG = /^wcag(\d)(\d)(\d+)$/;
 
 export function criteriaFromTags(tags: string[]): string[] {
   const out: string[] = [];

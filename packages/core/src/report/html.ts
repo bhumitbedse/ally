@@ -1,7 +1,7 @@
-import { getFixTemplate } from '../fixes.js';
-import { groupByCriterion, summarize } from '../group.js';
-import type { Impact, Issue, ScanResult } from '../types.js';
-import { CRITERIA, criterionName } from '../wcag.js';
+import { getFixTemplate } from '../fixes.ts';
+import { groupByCriterion, summarize } from '../group.ts';
+import type { Impact, Issue, ScanResult } from '../types.ts';
+import { CRITERIA, criterionName } from '../wcag.ts';
 
 export function escapeHtml(value: unknown): string {
   return String(value ?? '')

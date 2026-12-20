@@ -1,5 +1,5 @@
-import type { Impact, Issue, ManualCheck, ScanSummary } from './types.js';
-import { criterionName } from './wcag.js';
+import type { Impact, Issue, ManualCheck, ScanSummary } from './types.ts';
+import { criterionName } from './wcag.ts';
 
 export interface CriterionGroup {
   criterion: string;
