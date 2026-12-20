@@ -69,4 +69,28 @@ describe('renderHtmlReport', () => {
     expect(html).not.toMatch(/<script[^>]+src=/);
     expect(html).not.toMatch(/<link[^>]+href=/);
   });
+
+  it('renders persisted manual annotations with status badges and escaped text', () => {
+    const annotated = {
+      ...scan,
+      manualChecks: scan.manualChecks.map((check, index) =>
+        index === 0
+          ? {
+              ...check,
+              status: 'pass' as const,
+              notes: '<b>Looks good</b>',
+              reviewer: 'Ada & Co',
+              updatedAt: '2026-12-20T10:15:00.000Z',
+            }
+          : check,
+      ),
+    };
+    const annotatedHtml = renderHtmlReport(annotated);
+    expect(annotatedHtml).toContain('manual-status-pass');
+    expect(annotatedHtml).toContain('&lt;b&gt;Looks good&lt;/b&gt;');
+    expect(annotatedHtml).toContain('Ada &amp; Co');
+    expect(annotatedHtml).toContain('2026-12-20T10:15:00.000Z');
+    expect(annotatedHtml).not.toContain('not saved');
+    expect(annotatedHtml).not.toContain('<b>Looks good</b>');
+  });
 });

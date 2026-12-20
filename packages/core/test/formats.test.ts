@@ -121,6 +121,46 @@ describe('renderJunitReport', () => {
     expect(xml).toContain('<skipped message="Manual review required"/>');
     expect(xml).not.toContain('<img src="logo.png">');
   });
+
+  it('maps manual pass, fail, and manual-required states with counts', () => {
+    const manualScan: ScanResult = {
+      ...scan,
+      manualChecks: [
+        {
+          criterion: '1.4.3',
+          name: 'Contrast (Minimum)',
+          level: 'AA',
+          prompt: 'Check contrast manually',
+          status: 'pass',
+        },
+        {
+          criterion: '1.4.4',
+          name: 'Resize Text',
+          level: 'AA',
+          prompt: 'Check zoom',
+          status: 'fail',
+          notes: 'Text clips at <200%> "zoom"',
+          reviewer: 'Ada & Co',
+        },
+        {
+          criterion: '2.2.1',
+          name: 'Timing Adjustable',
+          level: 'A',
+          prompt: 'Check time limits',
+          status: 'manual-required',
+        },
+      ],
+      summary: { ...scan.summary, manualChecks: 3 },
+    };
+    const xml = renderJunitReport(manualScan);
+    expect(xml).toContain('<testsuites name="Ally Accessibility" tests="6" failures="2" skipped="1">');
+    expect(xml).toContain('<failure message="Manual check failed: Resize Text" type="1.4.4">');
+    expect(xml).toContain('Notes: Text clips at &lt;200%&gt; &quot;zoom&quot;');
+    expect(xml).toContain('Reviewer: Ada &amp; Co');
+    expect(xml).toContain('<skipped message="Manual review required"/>');
+    expect(xml).not.toContain('Manual check failed: Contrast (Minimum)');
+    expect(xml).not.toContain('<200%>');
+  });
 });
 
 describe('renderCsvReport', () => {

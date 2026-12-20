@@ -40,6 +40,8 @@ export interface ManualCheck {
   prompt: string;
   status: 'manual-required' | 'pass' | 'fail';
   notes?: string;
+  reviewer?: string;
+  updatedAt?: string;
 }
 
 export interface ScanSummary {

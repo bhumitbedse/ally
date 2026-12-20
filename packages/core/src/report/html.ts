@@ -112,23 +112,38 @@ function renderCriterionTable(scan: ScanResult): string {
   </table>`;
 }
 
+const MANUAL_STATUS_LABELS = {
+  'manual-required': 'Manual required',
+  pass: 'Pass',
+  fail: 'Fail',
+} as const;
+
 function renderManualChecks(scan: ScanResult): string {
   if (scan.manualChecks.length === 0) return '';
   const items = scan.manualChecks
-    .map(
-      (check) => `<li class="manual-item" data-criterion="${escapeHtml(check.criterion)}">
+    .map((check) => {
+      const notes = check.notes ? `<p><strong>Notes:</strong> ${escapeHtml(check.notes)}</p>` : '';
+      const reviewer = check.reviewer
+        ? `<p><strong>Reviewer:</strong> ${escapeHtml(check.reviewer)}</p>`
+        : '';
+      const updatedAt = check.updatedAt
+        ? `<p><strong>Updated:</strong> ${escapeHtml(check.updatedAt)}</p>`
+        : '';
+      return `<li class="manual-item" data-criterion="${escapeHtml(check.criterion)}" data-status="${escapeHtml(check.status)}">
       <div class="manual-head">
         <strong>${escapeHtml(check.criterion)}</strong>
         <span>${escapeHtml(check.name)}</span>
         <span class="level">Level ${escapeHtml(check.level)}</span>
+        <span class="badge manual-status-${escapeHtml(check.status)}">${escapeHtml(MANUAL_STATUS_LABELS[check.status])}</span>
       </div>
       <p>${escapeHtml(check.prompt)}</p>
-    </li>`,
-    )
+      ${notes}${reviewer}${updatedAt}
+    </li>`;
+    })
     .join('');
   return `<section id="manual-checks">
     <h2>Manual checks (${scan.manualChecks.length})</h2>
-    <p class="hint">These WCAG criteria cannot be verified by automation alone. Review each item to complete full WCAG 2.2 AA coverage. Annotations in this file are not saved.</p>
+    <p class="hint">These WCAG criteria cannot be verified by automation alone. Review each item in the Ally dashboard to complete full WCAG 2.2 AA coverage. Annotations are saved in Ally.</p>
     <ol class="manual-list">${items}</ol>
   </section>`;
 }
@@ -198,6 +213,9 @@ pre { background: #f1f3f6; border: 1px solid var(--line); border-radius: 6px; pa
 .manual-item { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; }
 .manual-head { display:flex; flex-wrap:wrap; gap:8px; font-size:.88rem; }
 .manual-head .level { color: var(--muted); }
+.manual-status-pass { background:#dcfce7; color:#166534; }
+.manual-status-fail { background:#fee2e2; color:#991b1b; }
+.manual-status-manual-required { background:#fef3c7; color:#854d0e; }
 .manual-item p { margin: 6px 0 0; font-size: .9rem; }
 .empty { background: var(--card); border: 1px dashed var(--line); border-radius: 10px; padding: 16px; color: var(--muted); }
 footer { margin-top: 40px; font-size: .8rem; color: var(--muted); }
