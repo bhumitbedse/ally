@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, or } from 'drizzle-orm';
 import {
   summarize,
   type Issue,
@@ -22,7 +24,14 @@ import { projectInputSchema, scanInputSchema } from './validation.js';
 
 export interface AppDeps {
   db: Db;
+  rateLimitPerMinute?: number;
 }
+
+const SCANS_CORS_HEADERS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'POST, OPTIONS',
+  'access-control-allow-headers': 'content-type, x-api-key',
+};
 
 function hashKey(key: string): string {
   return createHash('sha256').update(key).digest('hex');
@@ -32,18 +41,36 @@ function toIso(value: Date | string): string {
   return new Date(value).toISOString();
 }
 
-export function buildApp({ db }: AppDeps): FastifyInstance {
+export function buildApp({ db, rateLimitPerMinute = 60 }: AppDeps): FastifyInstance {
   const app = Fastify({ bodyLimit: 5 * 1024 * 1024, logger: false });
 
-  async function requireProject(req: FastifyRequest, reply: FastifyReply) {
+  const rateWindows = new Map<string, number[]>();
+  function isRateLimited(projectId: string): boolean {
+    if (rateLimitPerMinute <= 0) return false;
+    const now = Date.now();
+    const cutoff = now - 60_000;
+    const hits = (rateWindows.get(projectId) ?? []).filter((t) => t > cutoff);
+    if (hits.length >= rateLimitPerMinute) {
+      rateWindows.set(projectId, hits);
+      return true;
+    }
+    hits.push(now);
+    rateWindows.set(projectId, hits);
+    return false;
+  }
+
+  async function requireProject(req: FastifyRequest, reply: FastifyReply, mode: 'read' | 'ingest' = 'read') {
     const key = req.headers['x-api-key'];
     if (typeof key !== 'string' || key.length === 0) {
       await reply.code(401).send({ error: 'Missing x-api-key header' });
       return null;
     }
-    const project = (
-      await db.select().from(projects).where(eq(projects.apiKeyHash, hashKey(key))).limit(1)
-    )[0];
+    const keyHash = hashKey(key);
+    const where =
+      mode === 'ingest'
+        ? or(eq(projects.apiKeyHash, keyHash), eq(projects.ingestKeyHash, keyHash))
+        : eq(projects.apiKeyHash, keyHash);
+    const project = (await db.select().from(projects).where(where).limit(1))[0];
     if (!project) {
       await reply.code(401).send({ error: 'Invalid API key' });
       return null;
@@ -82,6 +109,7 @@ export function buildApp({ db }: AppDeps): FastifyInstance {
       pageUrl: row.pageUrl,
       fingerprint: row.fingerprint,
       status: row.status as Issue['status'],
+      ...(row.source ? { source: row.source } : {}),
     };
   }
 
@@ -111,6 +139,28 @@ export function buildApp({ db }: AppDeps): FastifyInstance {
 
   app.get('/health', async () => ({ ok: true }));
 
+  app.get('/sdk.js', async (_req, reply) => {
+    try {
+      const bundle = await readFile(
+        fileURLToPath(new URL('../../../packages/sdk/dist/ally.js', import.meta.url)),
+      );
+      return reply
+        .type('application/javascript; charset=utf-8')
+        .header('cache-control', 'public, max-age=300')
+        .send(bundle);
+    } catch {
+      return reply
+        .code(404)
+        .send({ error: 'SDK not built. Run: corepack pnpm --filter @ally/sdk build' });
+    }
+  });
+
+  app.options('/scans', async (_req, reply) => reply.code(204).headers(SCANS_CORS_HEADERS).send());
+  app.addHook('onSend', async (req, reply, payload) => {
+    if (req.url.split('?')[0] === '/scans') reply.headers(SCANS_CORS_HEADERS);
+    return payload;
+  });
+
   app.post('/projects', async (req, reply) => {
     const parsed = projectInputSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -118,13 +168,20 @@ export function buildApp({ db }: AppDeps): FastifyInstance {
     }
     const id = `proj_${randomBytes(8).toString('hex')}`;
     const apiKey = `ally_${randomBytes(24).toString('hex')}`;
+    const ingestKey = `ally_ing_${randomBytes(24).toString('hex')}`;
     const [project] = await db
       .insert(projects)
-      .values({ id, name: parsed.data.name, apiKeyHash: hashKey(apiKey) })
+      .values({
+        id,
+        name: parsed.data.name,
+        apiKeyHash: hashKey(apiKey),
+        ingestKeyHash: hashKey(ingestKey),
+      })
       .returning();
     return reply.code(201).send({
       project: { id: project!.id, name: project!.name, createdAt: project!.createdAt },
       apiKey,
+      ingestKey,
     });
   });
 
@@ -135,8 +192,11 @@ export function buildApp({ db }: AppDeps): FastifyInstance {
   });
 
   app.post('/scans', async (req, reply) => {
-    const project = await requireProject(req, reply);
+    const project = await requireProject(req, reply, 'ingest');
     if (!project) return;
+    if (isRateLimited(project.id)) {
+      return reply.code(429).send({ error: 'Rate limit exceeded' });
+    }
 
     const parsed = scanInputSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -264,6 +324,7 @@ export function buildApp({ db }: AppDeps): FastifyInstance {
             pageUrl: issue.pageUrl,
             fingerprint: issue.fingerprint,
             status: issue.status,
+            source: issue.source ?? null,
           })),
         );
       }

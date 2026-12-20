@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CRITERIA, getFixTemplate, groupByCriterion, type Issue } from '@ally/core';
+import { CRITERIA, formatSourceLocation, getFixTemplate, groupByCriterion, type Issue } from '@ally/core';
 import { getScan } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +28,11 @@ function IssueCard({ issue }: { issue: Issue }) {
         <span>
           Selector: <code>{issue.selector}</code>
         </span>
+        {issue.source ? (
+          <span>
+            Source: <code>{formatSourceLocation(issue.source)}</code>
+          </span>
+        ) : null}
       </div>
       <div style={{ marginTop: 10 }}>
         <span className="code-label">Failing element</span>

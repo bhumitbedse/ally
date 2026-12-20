@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ally Accessibility Scanner</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Ally</h1>
+      <label>
+        API URL
+        <input id="apiUrl" type="url" placeholder="http://localhost:3001" />
+      </label>
+      <label>
+        Ingest key
+        <input id="ingestKey" type="password" autocomplete="off" placeholder="ally_ing_…" />
+      </label>
+      <div class="actions">
+        <button id="scan" type="button">Scan this page</button>
+        <button id="upload" type="button" hidden>Upload</button>
+      </div>
+      <p id="status" class="muted"></p>
+      <div id="summary"></div>
+      <div id="issues"></div>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

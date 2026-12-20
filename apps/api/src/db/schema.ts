@@ -1,10 +1,11 @@
 import { jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
-import type { PageResult, ScanSummary } from '@ally/core';
+import type { IssueSource, PageResult, ScanSummary } from '@ally/core';
 
 export const projects = pgTable('projects', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   apiKeyHash: text('api_key_hash').notNull().unique(),
+  ingestKeyHash: text('ingest_key_hash').notNull().unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -43,6 +44,7 @@ export const issues = pgTable(
     pageUrl: text('page_url').notNull(),
     fingerprint: text('fingerprint').notNull(),
     status: text('status').notNull(),
+    source: jsonb('source').$type<IssueSource | null>(),
   },
   (t) => [primaryKey({ columns: [t.scanId, t.id] })],
 );

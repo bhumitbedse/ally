@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Ally Accessibility Scanner",
+  "version": "0.1.0",
+  "description": "Scan the current page for WCAG 2.2 AA issues and upload to Ally.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "action": {
+    "default_title": "Ally accessibility scan",
+    "default_popup": "popup.html"
+  }
+}

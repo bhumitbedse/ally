@@ -20,6 +20,11 @@ describe('parseArgs', () => {
     expect(args.failOnIssues).toBe(false);
   });
 
+  it('accepts the CI report formats', () => {
+    const args = parseArgs(['scan', '--format', 'sarif,junit,csv']);
+    expect(args.formats).toEqual(['sarif', 'junit', 'csv']);
+  });
+
   it('rejects unknown commands and options', () => {
     expect(() => parseArgs(['nope'])).toThrow(CliUsageError);
     expect(() => parseArgs(['scan', '--bogus'])).toThrow(CliUsageError);

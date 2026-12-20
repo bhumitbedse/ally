@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   manualChecksFor,
@@ -25,7 +28,11 @@ afterAll(async () => {
 async function createProject(name: string) {
   const res = await app.inject({ method: 'POST', url: '/projects', payload: { name } });
   expect(res.statusCode).toBe(201);
-  return res.json() as { project: { id: string; name: string }; apiKey: string };
+  return res.json() as {
+    project: { id: string; name: string };
+    apiKey: string;
+    ingestKey: string;
+  };
 }
 
 function makeIssue(overrides: Partial<Issue> = {}): Issue {
@@ -71,9 +78,11 @@ describe('Ally API', () => {
     const health = await app.inject({ method: 'GET', url: '/health' });
     expect(health.json()).toEqual({ ok: true });
 
-    const { project, apiKey } = await createProject('Acme');
+    const { project, apiKey, ingestKey } = await createProject('Acme');
     expect(project.id).toMatch(/^proj_/);
     expect(apiKey).toMatch(/^ally_/);
+    expect(ingestKey).toMatch(/^ally_ing_/);
+    expect(ingestKey).not.toBe(apiKey);
 
     const me = await app.inject({
       method: 'GET',
@@ -150,6 +159,90 @@ describe('Ally API', () => {
     const history = await app.inject({ method: 'GET', url: '/scans/scan-r3', headers });
     const statuses = history.json().history.map((h: { status: string }) => h.status);
     expect(statuses).toEqual(['fixed', 'fixed']);
+  });
+
+  it('serves the browser SDK bundle', async () => {
+    const bundleUrl = new URL('../../../packages/sdk/dist/ally.js', import.meta.url);
+    if (!existsSync(bundleUrl)) {
+      const buildScript = fileURLToPath(
+        new URL('../../../packages/sdk/build.mjs', import.meta.url),
+      );
+      execFileSync(process.execPath, [buildScript], { stdio: 'ignore' });
+    }
+    const res = await app.inject({ method: 'GET', url: '/sdk.js' });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('javascript');
+    expect(res.body).toContain('Ally');
+  });
+
+  it('scopes ingest keys to scan uploads, preserves source, and allows CORS preflight', async () => {
+    const { project, apiKey, ingestKey } = await createProject('SDK Co');
+
+    const preflight = await app.inject({ method: 'OPTIONS', url: '/scans' });
+    expect(preflight.statusCode).toBe(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe('*');
+    expect(preflight.headers['access-control-allow-headers']).toContain('x-api-key');
+
+    const source = { file: 'src/components/Hero.tsx', line: 42, column: 7 };
+    const payload = makeScan('scan-sdk-1', [makeIssue({ source })], 5);
+    const ingest = await app.inject({
+      method: 'POST',
+      url: '/scans',
+      headers: { 'x-api-key': ingestKey },
+      payload,
+    });
+    expect(ingest.statusCode).toBe(201);
+    expect(ingest.headers['access-control-allow-origin']).toBe('*');
+    expect(ingest.json().projectId).toBe(project.id);
+
+    const me = await app.inject({ method: 'GET', url: '/me', headers: { 'x-api-key': ingestKey } });
+    expect(me.statusCode).toBe(401);
+    const directRead = await app.inject({
+      method: 'GET',
+      url: '/scans/scan-sdk-1',
+      headers: { 'x-api-key': ingestKey },
+    });
+    expect(directRead.statusCode).toBe(401);
+
+    const read = await app.inject({
+      method: 'GET',
+      url: '/scans/scan-sdk-1',
+      headers: { 'x-api-key': apiKey },
+    });
+    expect(read.statusCode).toBe(200);
+    expect(read.json().issues[0].source).toEqual(source);
+  });
+
+  it('rate limits ingest requests per project', async () => {
+    const limited = buildApp({ db, rateLimitPerMinute: 2 });
+    try {
+      const created = await limited.inject({
+        method: 'POST',
+        url: '/projects',
+        payload: { name: 'Limited Co' },
+      });
+      const { ingestKey } = created.json() as { ingestKey: string };
+      const headers = { 'x-api-key': ingestKey };
+
+      for (const scanId of ['scan-limit-1', 'scan-limit-2']) {
+        const res = await limited.inject({
+          method: 'POST',
+          url: '/scans',
+          headers,
+          payload: makeScan(scanId, [], 6),
+        });
+        expect(res.statusCode).toBe(201);
+      }
+      const blocked = await limited.inject({
+        method: 'POST',
+        url: '/scans',
+        headers,
+        payload: makeScan('scan-limit-3', [], 7),
+      });
+      expect(blocked.statusCode).toBe(429);
+    } finally {
+      await limited.close();
+    }
   });
 
   it('forbids access to another project and accepts normalized axe output', async () => {

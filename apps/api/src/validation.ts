@@ -14,6 +14,12 @@ export const surfaceSchema = z.enum(['sdk', 'cli', 'extension', 'crawler']);
 export const impactSchema = z.enum(['critical', 'serious', 'moderate', 'minor']);
 export const levelSchema = z.enum(['A', 'AA', 'AAA', 'unknown']);
 
+export const sourceSchema = z.object({
+  file: safeText(500).pipe(z.string().min(1)),
+  line: z.number().int().positive(),
+  column: z.number().int().positive().optional(),
+});
+
 export const issueSchema = z.object({
   id: safeText(200).pipe(z.string().min(1)),
   scanId: safeText(200).pipe(z.string().min(1)),
@@ -32,6 +38,7 @@ export const issueSchema = z.object({
   pageUrl: safeText(2000),
   fingerprint: safeText(200).pipe(z.string().min(1)),
   status: z.enum(['open', 'fixed', 'ignored', 'manual-required']),
+  source: sourceSchema.optional(),
 });
 
 export const manualCheckSchema = z.object({

@@ -68,6 +68,7 @@ export function normalizeAxeResults(results: AxeResultsLike, ctx: NormalizeConte
       const count = (seen.get(fingerprint) ?? 0) + 1;
       seen.set(fingerprint, count);
       const id = count === 1 ? fingerprint : `${fingerprint}-${count}`;
+      const source = ctx.sourceForNode?.(node);
 
       issues.push({
         id,
@@ -87,6 +88,7 @@ export function normalizeAxeResults(results: AxeResultsLike, ctx: NormalizeConte
         pageUrl: ctx.pageUrl,
         fingerprint,
         status: 'open',
+        ...(source ? { source } : {}),
       });
     }
   }

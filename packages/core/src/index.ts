@@ -4,6 +4,7 @@ export type {
   AxeRuleLike,
   Impact,
   Issue,
+  IssueSource,
   IssueStatus,
   ManualCheck,
   NormalizeContext,
@@ -30,6 +31,8 @@ export {
   normalizeAxeResults,
   selectorFromTarget,
 } from './normalize.ts';
+
+export { formatSourceLocation, parseSourceLocation } from './source.ts';
 
 export {
   groupByCriterion,

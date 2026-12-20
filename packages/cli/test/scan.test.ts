@@ -60,6 +60,28 @@ describe('ally scan', () => {
     expect(html).toContain('id="filter-severity"');
   });
 
+  it('writes sarif, junit, and csv reports', async () => {
+    const code = await runCli(
+      ['scan', 'site', '--out', 'out-formats', '--format', 'sarif,junit,csv', '--no-fail'],
+      { cwd: dir, log: () => {} },
+    );
+    expect(code).toBe(0);
+
+    const sarif = JSON.parse(await readFile(join(dir, 'out-formats', 'report.sarif'), 'utf8'));
+    expect(sarif.version).toBe('2.1.0');
+    expect(sarif.runs[0].results.length).toBeGreaterThan(0);
+
+    const junit = await readFile(join(dir, 'out-formats', 'report.junit.xml'), 'utf8');
+    expect(junit).toContain('<testsuites');
+    expect(junit).toContain('<testcase');
+
+    const csv = await readFile(join(dir, 'out-formats', 'report.csv'), 'utf8');
+    expect(csv.split('\n')[0]).toBe(
+      'scanId,severity,ruleId,title,wcag,level,pageUrl,selector,source,helpUrl',
+    );
+    expect(csv.split('\n').length).toBeGreaterThan(2);
+  });
+
   it('exits zero with --no-fail', async () => {
     const code = await runCli(['scan', 'site', '--out', 'out2', '--format', 'json', '--no-fail'], {
       cwd: dir,

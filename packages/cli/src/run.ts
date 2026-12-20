@@ -9,8 +9,11 @@ import {
   type PageResult,
   type ScanResult,
 } from '@ally/core';
+import { renderCsvReport } from '@ally/core/report/csv';
 import { renderHtmlReport } from '@ally/core/report/html';
 import { renderJsonReport } from '@ally/core/report/json';
+import { renderJunitReport } from '@ally/core/report/junit';
+import { renderSarifReport } from '@ally/core/report/sarif';
 import { parseArgs } from './args.js';
 import { findHtmlFiles } from './files.js';
 import { scanHtml } from './scan-html.js';
@@ -77,6 +80,21 @@ export async function runCli(argv: string[], io: RunIo = {}): Promise<number> {
   if (args.formats.includes('json')) {
     const file = join(outDir, 'report.json');
     await writeFile(file, renderJsonReport(scan), 'utf8');
+    written.push(file);
+  }
+  if (args.formats.includes('sarif')) {
+    const file = join(outDir, 'report.sarif');
+    await writeFile(file, renderSarifReport(scan), 'utf8');
+    written.push(file);
+  }
+  if (args.formats.includes('junit')) {
+    const file = join(outDir, 'report.junit.xml');
+    await writeFile(file, renderJunitReport(scan), 'utf8');
+    written.push(file);
+  }
+  if (args.formats.includes('csv')) {
+    const file = join(outDir, 'report.csv');
+    await writeFile(file, renderCsvReport(scan), 'utf8');
     written.push(file);
   }
 

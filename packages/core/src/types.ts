@@ -6,6 +6,12 @@ export type Surface = 'sdk' | 'cli' | 'extension' | 'crawler';
 
 export type IssueStatus = 'open' | 'fixed' | 'ignored' | 'manual-required';
 
+export interface IssueSource {
+  file: string;
+  line: number;
+  column?: number;
+}
+
 export interface Issue {
   id: string;
   scanId: string;
@@ -24,6 +30,7 @@ export interface Issue {
   pageUrl: string;
   fingerprint: string;
   status: IssueStatus;
+  source?: IssueSource;
 }
 
 export interface ManualCheck {
@@ -90,4 +97,5 @@ export interface NormalizeContext {
   projectId?: string;
   surface: Surface;
   pageUrl: string;
+  sourceForNode?: (node: AxeNodeLike) => IssueSource | undefined;
 }

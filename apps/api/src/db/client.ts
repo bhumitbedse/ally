@@ -18,8 +18,11 @@ const DDL = [
     id text PRIMARY KEY,
     name text NOT NULL,
     api_key_hash text NOT NULL UNIQUE,
+    ingest_key_hash text NOT NULL UNIQUE,
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
+  `ALTER TABLE projects ADD COLUMN IF NOT EXISTS ingest_key_hash text`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS projects_ingest_key_hash_idx ON projects (ingest_key_hash)`,
   `CREATE TABLE IF NOT EXISTS scans (
     id text PRIMARY KEY,
     project_id text NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -48,8 +51,10 @@ const DDL = [
     page_url text NOT NULL,
     fingerprint text NOT NULL,
     status text NOT NULL,
+    source jsonb,
     PRIMARY KEY (scan_id, id)
   )`,
+  `ALTER TABLE issues ADD COLUMN IF NOT EXISTS source jsonb`,
   `CREATE TABLE IF NOT EXISTS issue_history (
     scan_id text NOT NULL,
     fingerprint text NOT NULL,

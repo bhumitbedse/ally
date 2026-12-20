@@ -1,5 +1,6 @@
 import { getFixTemplate } from '../fixes.ts';
 import { groupByCriterion, summarize } from '../group.ts';
+import { formatSourceLocation } from '../source.ts';
 import type { Impact, Issue, ScanResult } from '../types.ts';
 import { CRITERIA, criterionName } from '../wcag.ts';
 
@@ -44,6 +45,9 @@ function renderIssue(issue: Issue): string {
   const helpLink = issue.helpUrl
     ? `<a class="doc-link" href="${escapeHtml(issue.helpUrl)}" target="_blank" rel="noopener noreferrer">Rule documentation</a>`
     : '';
+  const sourceRow = issue.source
+    ? `<dt>Source</dt><dd><code>${escapeHtml(formatSourceLocation(issue.source))}</code></dd>`
+    : '';
 
   return `<article class="issue" data-severity="${escapeHtml(issue.impact)}" data-criteria="${escapeHtml(criteria.join(' '))}" data-page="${escapeHtml(issue.pageUrl)}" data-rule="${escapeHtml(issue.ruleId)}">
     <header class="issue-head">
@@ -61,6 +65,7 @@ function renderIssue(issue: Issue): string {
     <dl class="details">
       <dt>Page</dt><dd><a href="${escapeHtml(issue.pageUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(issue.pageUrl)}</a></dd>
       <dt>Selector</dt><dd><code>${escapeHtml(issue.selector)}</code></dd>
+      ${sourceRow}
     </dl>
     <div class="snippet"><span class="code-label">Failing element</span><pre>${escapeHtml(issue.html)}</pre></div>
     ${issue.failureSummary ? `<details class="failure"><summary>Why it failed</summary><pre>${escapeHtml(issue.failureSummary)}</pre></details>` : ''}

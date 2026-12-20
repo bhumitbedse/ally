@@ -1,8 +1,11 @@
+export type ReportFormat = 'html' | 'json' | 'sarif' | 'junit' | 'csv';
+const FORMATS: ReportFormat[] = ['html', 'json', 'sarif', 'junit', 'csv'];
+
 export interface CliArgs {
   command: 'scan';
   paths: string[];
   out: string;
-  formats: ('html' | 'json')[];
+  formats: ReportFormat[];
   failOnIssues: boolean;
 }
 
@@ -12,7 +15,7 @@ Scans HTML files for WCAG 2.2 AA issues and writes a report.
 
 Options:
   --out <dir>        Output directory (default: ally-report)
-  --format <list>    Comma-separated: html,json (default: html,json)
+  --format <list>    Comma-separated: html,json,sarif,junit,csv (default: html,json)
   --no-fail          Always exit 0, even with critical/serious issues
   -h, --help         Show this help`;
 
@@ -50,8 +53,8 @@ export function parseArgs(argv: string[]): CliArgs {
         .split(',')
         .map((f) => f.trim())
         .filter(Boolean);
-      if (formats.length === 0 || formats.some((f) => f !== 'html' && f !== 'json')) {
-        throw new CliUsageError(`Unsupported format "${value}". Use html,json.`);
+      if (formats.length === 0 || formats.some((f) => !FORMATS.includes(f as ReportFormat))) {
+        throw new CliUsageError(`Unsupported format "${value}". Use ${FORMATS.join(',')}.`);
       }
       result.formats = formats as CliArgs['formats'];
       i += 1;
