@@ -10,7 +10,7 @@ Status: **M2 — every scan surface** (CLI, crawler, browser SDK, Vite plugin, C
 - **Reports** — interactive HTML, JSON, SARIF 2.1.0, JUnit XML, CSV.
 - **Scanners** — CLI (local HTML), crawler (headless Chrome), browser SDK/script tag, Vite plugin, Chrome extension.
 - **API/dashboard** — upload-only ingest keys, CORS, rate limiting, regression history, scan UI, report view.
-- **Manual coverage** — 32-item checklist for criteria automation cannot verify.
+- **Manual coverage** — editable 32-item persisted checklist for criteria automation cannot verify.
 
 ## Setup
 
@@ -89,9 +89,9 @@ Load `packages/extension/dist` at `chrome://extensions`, set the API URL and ing
 
 Files: `report.html`, `report.json`, `report.sarif`, `report.junit.xml`, `report.csv`.
 
-- HTML: offline, interactive filters, guided before/after fixes, manual checklist.
+- HTML: offline, interactive filters, guided before/after fixes, manual checklist with status, notes, and reviewer.
 - SARIF: critical/serious → `error`, moderate → `warning`, minor → `note`.
-- JUnit: critical/serious are failures; manual checks are skipped.
+- JUnit: critical/serious issues and failed manual checks are failures; manual-required checks are skipped; passed checks pass.
 - CSV: escaped issue table; formula-prefixed values are neutralized.
 
 ```bash
@@ -165,7 +165,7 @@ Open `http://127.0.0.1:8081/`, then check the dashboard: `image-alt` should show
 
 ## Limitations
 
-- Manual checklist is view-only; AI fixes are not implemented yet.
+- AI fixes and PDF reports are not implemented yet.
 - Keys are shown once at creation; no rotation/revocation or project UI.
 - Rate limiting is in-memory per API instance.
 - PGlite suits local/single-instance use; production should use a Postgres server.
@@ -175,7 +175,7 @@ Open `http://127.0.0.1:8081/`, then check the dashboard: `image-alt` should show
 
 ## Roadmap
 
-- **M3:** AI "Let Agent Do it" fixes, persisted manual checklist, PDF report.
+- **M3:** Persisted manual checklist (done), AI "Let Agent Do it" fixes, PDF report.
 - **M4:** orgs/users, tiers, billing, scheduled re-scans, regression trends, PR fixes.
 
 ## License
