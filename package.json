@@ -7,7 +7,9 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm -r build",
-    "ally": "tsx packages/cli/src/index.ts"
+    "ally": "tsx packages/cli/src/index.ts",
+    "crawl": "tsx apps/worker/src/index.ts",
+    "api": "tsx apps/api/src/server.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

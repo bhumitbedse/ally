@@ -229,6 +229,31 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(jsdom@27.4.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16))
 
+  apps/worker:
+    dependencies:
+      '@ally/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      axe-core:
+        specifier: ^4.14.1
+        version: 4.14.1
+      playwright-core:
+        specifier: ^1.66.1
+        version: 1.66.1
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(jsdom@27.4.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16))
+
   packages/cli:
     dependencies:
       '@ally/core':
@@ -1192,6 +1217,11 @@ packages:
     resolution: {integrity: sha512-bk1ZMTwG/Vymx+zPoa28MhNzucFvXJWp3csrSuxuHPSMeUettaCoQ5Jvg07mtC4JGNpcfTwz41oVCnNgBK9+vA==}
     hasBin: true
 
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   postcss@8.5.35:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
@@ -2087,6 +2117,8 @@ snapshots:
       safe-stable-stringify: 2.5.0
       sonic-boom: 4.2.1
       thread-stream: 4.2.1
+
+  playwright-core@1.66.1: {}
 
   postcss@8.5.35:
     dependencies:
