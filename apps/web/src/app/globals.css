@@ -250,6 +250,14 @@ pre {
   font-size: 0.9rem;
 }
 
+.manual-form { display: grid; gap: 8px; margin-top: 10px; }
+.manual-form label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+.manual-form select, .manual-form input, .manual-form textarea { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.manual-row, .manual-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.manual-actions .btn { border: 0; cursor: pointer; }
+.manual-actions .btn:disabled { opacity: .6; cursor: default; }
+.error { color: #b91c1c; font-size: 0.85rem; }
+
 .btn {
   display: inline-block;
   background: var(--accent);

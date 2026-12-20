@@ -73,3 +73,30 @@ export async function getReportHtml(scanId: string): Promise<string> {
   }
   return res.text();
 }
+
+export interface ManualCheckUpdate {
+  status: ManualCheck['status'];
+  notes?: string;
+  reviewer?: string;
+}
+
+export async function updateManualCheck(
+  scanId: string,
+  criterion: string,
+  input: ManualCheckUpdate,
+): Promise<ManualCheck> {
+  const { url, key } = config();
+  const res = await fetch(
+    `${url}/scans/${encodeURIComponent(scanId)}/manual-checks/${encodeURIComponent(criterion)}`,
+    {
+      method: 'PATCH',
+      headers: { 'x-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+      cache: 'no-store',
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Ally API update failed (${res.status}): ${await res.text()}`);
+  }
+  return (await res.json()) as ManualCheck;
+}

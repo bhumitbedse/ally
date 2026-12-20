@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { CRITERIA, formatSourceLocation, getFixTemplate, groupByCriterion, type Issue } from '@ally/core';
 import { getScan } from '@/lib/api';
+import { ManualCheckForm } from './manual-check-form';
 
 export const dynamic = 'force-dynamic';
 
@@ -173,6 +174,7 @@ export default async function ScanPage({ params }: { params: Promise<{ id: strin
           </strong>{' '}
           <span className="muted">Level {check.level}</span>
           <p>{check.prompt}</p>
+          <ManualCheckForm scanId={scan.scanId} check={check} />
         </div>
       ))}
     </div>
